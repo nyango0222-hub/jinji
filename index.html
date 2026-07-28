@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>人時増減集計｜契約時間計算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#E9EDF1;
+    --card:#FFFFFF;
+    --ink:#16202C;
+    --muted:#66788C;
+    --rule:#D5DCE4;
+    --rule-strong:#B9C4CF;
+    --down:#0E7C6B;
+    --down-soft:#D6EDE8;
+    --up:#B85C0B;
+    --up-soft:#F7E5D2;
+    --warn:#B0322B;
+    --focus:#2F6DB5;
+    --num:"Barlow Condensed","Noto Sans JP",sans-serif;
+    --body:"Noto Sans JP",-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper);color:var(--ink);
+    font-family:var(--body);font-size:15px;line-height:1.6;
+    -webkit-text-size-adjust:100%;
+  }
+  .wrap{max-width:900px;margin:0 auto;padding:20px 14px 64px}
+
+  header{
+    display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;
+    padding-bottom:12px;margin-bottom:18px;border-bottom:2px solid var(--ink);
+  }
+  header h1{font-family:var(--num);font-weight:700;font-size:29px;letter-spacing:.04em;margin:0;line-height:1}
+  header .sub{color:var(--muted);font-size:12.5px}
+
+  .panel{background:var(--card);border:1px solid var(--rule);border-radius:4px;margin-bottom:18px;overflow:hidden}
+  .panel-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    padding:12px 14px;border-bottom:1px solid var(--rule);background:#FBFCFD;
+  }
+  .panel-title{font-family:var(--num);font-weight:600;font-size:17px;letter-spacing:.08em}
+  .panel-title span{font-family:var(--body);font-size:11px;font-weight:500;color:var(--muted);margin-left:8px}
+  .tools{display:flex;gap:6px;flex-wrap:wrap}
+
+  button{font-family:var(--body);cursor:pointer}
+  .btn{
+    border:1px solid var(--rule-strong);background:#fff;color:var(--ink);
+    border-radius:3px;padding:6px 11px;font-size:12.5px;font-weight:500;
+    transition:background .12s,border-color .12s;
+  }
+  .btn:hover{background:#F1F5F9;border-color:var(--ink)}
+  .btn.ghost{border-color:transparent;color:var(--muted)}
+  .btn.ghost:hover{color:var(--ink);background:#F1F5F9}
+  .btn-primary{
+    width:100%;border:none;background:var(--ink);color:#fff;
+    padding:15px;font-size:15px;font-weight:700;letter-spacing:.14em;
+    border-radius:0;transition:background .12s;
+  }
+  .btn-primary:hover{background:#2B3B4E}
+  :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+  /* ---- staff card ---- */
+  .staff{border-bottom:1px solid var(--rule)}
+  .staff:last-child{border-bottom:none}
+  .staff-top{
+    display:grid;grid-template-columns:1fr auto 34px;gap:8px;align-items:center;
+    padding:12px 14px 6px;
+  }
+  .staff-top input[type=text]{
+    width:100%;font-family:var(--body);font-size:15px;font-weight:700;color:var(--ink);
+    border:none;border-bottom:1.5px solid var(--rule);border-radius:0;background:transparent;
+    padding:5px 2px;
+  }
+  .staff-top input[type=text]:focus{border-bottom-color:var(--focus);outline:none}
+  .staff-badge{
+    font-family:var(--num);font-weight:700;font-size:21px;
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+  }
+  .staff-badge.up{color:var(--up)} .staff-badge.down{color:var(--down)} .staff-badge.zero{color:#AFBBC7}
+  .del{border:none;background:none;color:#AFBBC7;font-size:19px;line-height:1;padding:4px;border-radius:3px}
+  .del:hover{color:#C0392B;background:#FBEEEC}
+
+  .sides{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:4px 8px 12px}
+  @media (max-width:640px){ .sides{grid-template-columns:1fr} }
+  .side{padding:8px 6px}
+  .side + .side{border-left:1px dashed var(--rule)}
+  @media (max-width:640px){ .side + .side{border-left:none;border-top:1px dashed var(--rule);margin-top:4px;padding-top:12px} }
+  .side-tag{
+    display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.14em;
+    padding:2px 8px;border-radius:2px;margin-bottom:8px;
+  }
+  .side-tag.before{background:#E4E9EF;color:#4A5A6C}
+  .side-tag.after{background:var(--ink);color:#fff}
+
+  .dayrow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .day label{display:block;text-align:center;font-size:10.5px;font-weight:700;color:var(--muted)}
+  .day label.sat{color:#2F6DB5}
+  .day label.sun{color:#B0322B}
+  .day input{
+    width:100%;font-family:var(--num);font-size:16px;font-weight:600;text-align:center;
+    font-variant-numeric:tabular-nums;color:var(--ink);
+    border:1px solid var(--rule);border-radius:3px;background:#fff;padding:7px 2px;
+    -moz-appearance:textfield;
+  }
+  .day input::-webkit-outer-spin-button,.day input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .day input:focus{border-color:var(--focus);outline:none}
+  .day input.off{background:#F4F6F9}
+
+  .opts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12.5px}
+  .opts label{display:flex;align-items:center;gap:5px;color:var(--ink)}
+  .opts input[type=checkbox]{width:16px;height:16px;accent-color:var(--ink)}
+  .opts .dm{display:flex;align-items:center;gap:5px;color:var(--muted)}
+  .opts .dm input{
+    width:56px;font-family:var(--num);font-size:15px;font-weight:600;text-align:right;
+    border:1px solid var(--rule);border-radius:3px;padding:4px 6px;
+    font-variant-numeric:tabular-nums;-moz-appearance:textfield;
+  }
+  .opts .dm input::-webkit-outer-spin-button,.opts .dm input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+  /* the 4 computed values */
+  .readout{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:1px;
+    background:var(--rule);border:1px solid var(--rule);border-radius:3px;
+    margin-top:9px;overflow:hidden;
+  }
+  .ro{background:#FBFCFD;padding:6px 4px;text-align:center}
+  .ro .k{font-size:9.5px;font-weight:700;color:var(--muted);letter-spacing:.06em}
+  .ro .v{
+    font-family:var(--num);font-weight:700;font-size:19px;line-height:1.15;
+    font-variant-numeric:tabular-nums;
+  }
+  .ro .v small{font-size:11px;font-weight:500;color:var(--muted)}
+  .ro.hl{background:#EFF3F7}
+  .side-warn{margin-top:7px;font-size:11.5px;color:var(--warn);font-weight:500;display:none}
+  .side-warn.show{display:block}
+
+  .addbar{padding:12px 14px}
+  .add{
+    width:100%;border:1px dashed var(--rule-strong);background:#fff;color:var(--muted);
+    border-radius:3px;padding:10px;font-size:13px;font-weight:500;
+  }
+  .add:hover{border-color:var(--ink);color:var(--ink)}
+
+  /* ---- result ---- */
+  #result{display:none}
+  #result.show{display:block}
+  .hero{padding:22px 16px 20px;text-align:center;border-bottom:1px solid var(--rule)}
+  .hero-label{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.16em}
+  .hero-num{
+    font-family:var(--num);font-weight:700;font-size:72px;line-height:.95;
+    font-variant-numeric:tabular-nums;margin:6px 0 2px;
+  }
+  .hero-num.up{color:var(--up)} .hero-num.down{color:var(--down)}
+  .hero-num small{font-size:26px;font-weight:600;margin-left:2px}
+  .hero-flow{font-family:var(--num);font-size:19px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .hero-flow b{color:var(--ink);font-weight:600}
+
+  .list{padding:6px 0 4px}
+  .item{
+    display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center;
+    padding:9px 14px;border-bottom:1px solid #EEF2F5;
+  }
+  .item:last-child{border-bottom:none}
+  .item-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item-flow{font-family:var(--num);font-size:14.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .item-right{text-align:right}
+  .item-diff{font-family:var(--num);font-weight:700;font-size:25px;line-height:1;font-variant-numeric:tabular-nums}
+  .item-diff.up{color:var(--up)} .item-diff.down{color:var(--down)} .item-diff.zero{color:#AFBBC7}
+  .axis{position:relative;height:9px;margin-top:6px;background:#F2F5F8;border-radius:2px;grid-column:1/-1}
+  .axis::before{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--rule-strong)}
+  .axis i{position:absolute;top:0;height:9px;border-radius:2px;transition:width .45s cubic-bezier(.2,.8,.3,1)}
+  .axis i.down{background:var(--down);right:50%}
+  .axis i.up{background:var(--up);left:50%}
+
+  .totals{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--rule)}
+  .tot{padding:14px 8px;text-align:center;border-right:1px solid var(--rule)}
+  .tot:last-child{border-right:none}
+  .tot .k{font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.1em}
+  .tot .v{font-family:var(--num);font-weight:600;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}
+  .tot .v small{font-size:14px;font-weight:500;color:var(--muted)}
+  .tot .v.up{color:var(--up)} .tot .v.down{color:var(--down)}
+  .empty{padding:26px 16px;text-align:center;color:var(--muted);font-size:13.5px}
+  .status{font-size:11.5px;color:var(--muted);text-align:right;padding:0 2px;height:16px}
+  .note{font-size:11.5px;color:var(--muted);padding:0 14px 12px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>人時 増減集計</h1>
+    <div class="sub">シフトから月時間を自動計算 → 変更前後を比較</div>
+  </header>
+
+  <!-- ============ 入力 ============ -->
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">スタッフ入力<span id="rowCount">0名</span></div>
+      <div class="tools">
+        <button class="btn ghost" id="clearAll" type="button">全部消す</button>
+      </div>
+    </div>
+
+    <div id="staffList"></div>
+
+    <div class="addbar"><button class="add" id="addStaff" type="button">＋ スタッフを追加</button></div>
+    <div class="note">
+      各曜日に実働時間（h）を入力（休みは空欄）。月日数は 週5→22日 / 週4→18日 / 週3→14日 / 週2→9日、
+      隔週休みは −2日。「月日数指定」に入力するとそちらが優先。1日時間は0.25h（15分）単位に丸め。
+    </div>
+    <button class="btn-primary" id="calc" type="button">集計する</button>
+  </section>
+  <div class="status" id="status"></div>
+
+  <!-- ============ 結果 ============ -->
+  <section class="panel" id="result">
+    <div class="panel-head">
+      <div class="panel-title">結果<span>月時間ベース</span></div>
+      <div class="tools">
+        <button class="btn" id="sortInput" type="button">入力順</button>
+        <button class="btn" id="sortDiff" type="button">増減順</button>
+        <button class="btn" id="copy" type="button">結果をコピー</button>
+      </div>
+    </div>
+
+    <div class="hero">
+      <div class="hero-label">月時間 トータル増減</div>
+      <div class="hero-num" id="heroNum">—</div>
+      <div class="hero-flow" id="heroFlow"></div>
+    </div>
+
+    <div class="list" id="list"></div>
+
+    <div class="totals">
+      <div class="tot"><div class="k">変更前 月時間計</div><div class="v" id="totBefore">0<small>h</small></div></div>
+      <div class="tot"><div class="k">変更後 月時間計</div><div class="v" id="totAfter">0<small>h</small></div></div>
+      <div class="tot"><div class="k">増減率</div><div class="v" id="totRate">0<small>%</small></div></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  const KEY = 'jinji-schedule-rows-v2';
+  const DAYS = ['月','火','水','木','金','土','日'];
+  const TABLE = {5:22, 4:18, 3:14, 2:9};
+  let rows = [];
+  let sortMode = 'input';
+  let lastResult = null;
+
+  const $ = id => document.getElementById(id);
+  const listEl = $('staffList');
+
+  const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const q25 = x => Math.round(x * 4) / 4;
+  const fmt = (n, d) => {
+    d = (d === undefined) ? 1 : d;
+    const v = Math.round(n * Math.pow(10, d)) / Math.pow(10, d);
+    return v.toLocaleString('ja-JP', {minimumFractionDigits:d, maximumFractionDigits:d});
+  };
+  const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n));
+
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch(e){}
+  }
+  function load(){
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (Array.isArray(p) && p.length) return p;
+      }
+    } catch(e){}
+    return null;
+  }
+
+  function blankSide(){ return {days:['','','','','','',''], biweekly:false, dmonth:''}; }
+  function blankStaff(){ return {id:uid(), name:'', before:blankSide(), after:blankSide()}; }
+
+  /* ========== 計算アルゴリズム ========== */
+  function calcSide(s){
+    const hours = s.days.map(num);
+    const worked = hours.filter(v => v > 0);
+    const dweek = worked.length;                       // 1. 週勤務日数
+    const weekTotal = worked.reduce((a,b) => a+b, 0);  // 週時間（生データ）
+
+    let dmonth = null, warn = '';
+    if (s.dmonth !== '' && s.dmonth != null && isFinite(parseFloat(s.dmonth))) {
+      dmonth = num(s.dmonth);                          // 2. 優先1：指定
+    } else if (TABLE[dweek] != null) {
+      dmonth = TABLE[dweek] - (s.biweekly ? 2 : 0);    // 2. 優先2・3：基本表±隔週
+    } else if (dweek > 0) {
+      warn = '週' + dweek + '日は基本表の対象外です。「月日数指定」に入力してください。';
+    }
+
+    const hday = dweek ? q25(weekTotal / dweek) : 0;   // 3. 1日時間（0.25h丸め）
+    const month = (dmonth != null) ? dmonth * hday : null; // 4. 月時間
+
+    return {dweek:dweek, weekTotal:weekTotal, dmonth:dmonth, hday:hday, month:month, warn:warn};
+  }
+
+  /* ========== 描画 ========== */
+  function sideHTML(tag, label){
+    let days = '';
+    for (let i = 0; i < 7; i++) {
+      const cls = i === 5 ? ' class="sat"' : i === 6 ? ' class="sun"' : '';
+      days += '<div class="day"><label' + cls + '>' + DAYS[i] + '</label>' +
+        '<input type="number" inputmode="decimal" step="0.25" min="0" data-side="' + tag + '" data-day="' + i + '" placeholder="–"></div>';
+    }
+    return '<div class="side">' +
+      '<span class="side-tag ' + tag + '">' + label + '</span>' +
+      '<div class="dayrow">' + days + '</div>' +
+      '<div class="opts">' +
+        '<label><input type="checkbox" data-side="' + tag + '" data-f="biweekly">隔週休み（−2日）</label>' +
+        '<span class="dm">月日数指定 <input type="number" inputmode="numeric" step="1" min="0" data-side="' + tag + '" data-f="dmonth" placeholder="自動"> 日</span>' +
+      '</div>' +
+      '<div class="readout">' +
+        '<div class="ro"><div class="k">月日数</div><div class="v" data-ro="' + tag + '-dmonth">–</div></div>' +
+        '<div class="ro"><div class="k">1日時間</div><div class="v" data-ro="' + tag + '-hday">–</div></div>' +
+        '<div class="ro"><div class="k">週時間</div><div class="v" data-ro="' + tag + '-week">–</div></div>' +
+        '<div class="ro hl"><div class="k">月時間</div><div class="v" data-ro="' + tag + '-month">–</div></div>' +
+      '</div>' +
+      '<div class="side-warn" data-warn="' + tag + '"></div>' +
+    '</div>';
+  }
+
+  function updateReadout(card, staff){
+    ['before','after'].forEach(tag => {
+      const r = calcSide(staff[tag]);
+      const set = (k, v) => { card.querySelector('[data-ro="' + tag + '-' + k + '"]').innerHTML = v; };
+      set('dmonth', r.dmonth != null ? fmt(r.dmonth, 0) + '<small>日</small>' : '–');
+      set('hday',  r.dweek ? fmt(r.hday, 2) + '<small>h</small>' : '–');
+      set('week',  r.dweek ? fmt(r.weekTotal) + '<small>h</small>' : '–');
+      set('month', r.month != null ? fmt(r.month) + '<small>h</small>' : '–');
+      const w = card.querySelector('[data-warn="' + tag + '"]');
+      w.textContent = r.warn;
+      w.classList.toggle('show', !!r.warn);
+      // grey out empty day inputs
+      card.querySelectorAll('input[data-side="' + tag + '"][data-day]').forEach(inp => {
+        inp.classList.toggle('off', inp.value === '');
+      });
+    });
+    // badge
+    const b = calcSide(staff.before).month, a = calcSide(staff.after).month;
+    const badge = card.querySelector('.staff-badge');
+    if (b != null && a != null && (b || a)) {
+      const d = a - b;
+      badge.textContent = signed(d) + 'h';
+      badge.className = 'staff-badge ' + (d > 0 ? 'up' : d < 0 ? 'down' : 'zero');
+    } else {
+      badge.textContent = '';
+      badge.className = 'staff-badge';
+    }
+  }
+
+  function renderStaff(staff){
+    const card = document.createElement('div');
+    card.className = 'staff';
+    card.innerHTML =
+      '<div class="staff-top">' +
+        '<input type="text" placeholder="スタッフ名" value="">' +
+        '<div class="staff-badge"></div>' +
+        '<button class="del" type="button" aria-label="このスタッフを削除">×</button>' +
+      '</div>' +
+      '<div class="sides">' + sideHTML('before', '変更前') + sideHTML('after', '変更後') + '</div>';
+
+    const nameInp = card.querySelector('input[type=text]');
+    nameInp.value = staff.name;
+    nameInp.addEventListener('input', () => { staff.name = nameInp.value; save(); count(); });
+
+    ['before','after'].forEach(tag => {
+      card.querySelectorAll('input[data-side="' + tag + '"][data-day]').forEach(inp => {
+        inp.value = staff[tag].days[+inp.dataset.day];
+        inp.addEventListener('input', () => {
+          staff[tag].days[+inp.dataset.day] = inp.value;
+          updateReadout(card, staff); save();
+        });
+      });
+      const bw = card.querySelector('input[data-side="' + tag + '"][data-f="biweekly"]');
+      bw.checked = !!staff[tag].biweekly;
+      bw.addEventListener('change', () => { staff[tag].biweekly = bw.checked; updateReadout(card, staff); save(); });
+      const dm = card.querySelector('input[data-side="' + tag + '"][data-f="dmonth"]');
+      dm.value = staff[tag].dmonth;
+      dm.addEventListener('input', () => { staff[tag].dmonth = dm.value; updateReadout(card, staff); save(); });
+    });
+
+    card.querySelector('.del').addEventListener('click', () => {
+      rows = rows.filter(r => r.id !== staff.id);
+      if (!rows.length) rows.push(blankStaff());
+      renderAll(); save();
+    });
+
+    updateReadout(card, staff);
+    return card;
+  }
+
+  function renderAll(){
+    listEl.innerHTML = '';
+    rows.forEach(s => listEl.appendChild(renderStaff(s)));
+    count();
+  }
+
+  function count(){
+    const n = rows.filter(r =>
+      r.name.trim() ||
+      r.before.days.some(v => v !== '') ||
+      r.after.days.some(v => v !== '')
+    ).length;
+    $('rowCount').textContent = n + '名';
+  }
+
+  /* ========== 集計 ========== */
+  function aggregate(){
+    const data = [];
+    rows.forEach((r, i) => {
+      const used = r.name.trim() || r.before.days.some(v => v !== '') || r.after.days.some(v => v !== '');
+      if (!used) return;
+      const b = calcSide(r.before), a = calcSide(r.after);
+      data.push({
+        order:i,
+        name:r.name.trim() || '(名前なし)',
+        b:b, a:a,
+        before:b.month != null ? b.month : 0,
+        after:a.month != null ? a.month : 0
+      });
+    });
+
+    if (!data.length){
+      $('result').classList.add('show');
+      $('list').innerHTML = '<div class="empty">スタッフ名とシフトを入力してから「集計する」を押してください。</div>';
+      $('heroNum').textContent = '—'; $('heroNum').className = 'hero-num';
+      $('heroFlow').textContent = '';
+      lastResult = null;
+      return;
+    }
+
+    const tb = data.reduce((s,d) => s + d.before, 0);
+    const ta = data.reduce((s,d) => s + d.after, 0);
+    const td = ta - tb;
+    const rate = tb ? (td / tb * 100) : 0;
+    lastResult = {data:data, tb:tb, ta:ta, td:td, rate:rate};
+
+    const hero = $('heroNum');
+    hero.innerHTML = signed(td) + '<small>h</small>';
+    hero.className = 'hero-num ' + (td > 0 ? 'up' : td < 0 ? 'down' : '');
+    $('heroFlow').innerHTML = '<b>' + fmt(tb) + '</b> h　→　<b>' + fmt(ta) + '</b> h';
+    $('totBefore').innerHTML = fmt(tb) + '<small>h</small>';
+    $('totAfter').innerHTML = fmt(ta) + '<small>h</small>';
+    const rEl = $('totRate');
+    rEl.innerHTML = (rate > 0 ? '+' : rate < 0 ? '−' : '±') + fmt(Math.abs(rate)) + '<small>%</small>';
+    rEl.className = 'v ' + (td > 0 ? 'up' : td < 0 ? 'down' : '');
+
+    drawList();
+    $('result').classList.add('show');
+    $('result').scrollIntoView({behavior:'smooth', block:'start'});
+  }
+
+  function drawList(){
+    if (!lastResult) return;
+    const data = lastResult.data.slice();
+    if (sortMode === 'diff') data.sort((x,y) => (x.after-x.before) - (y.after-y.before));
+    else data.sort((x,y) => x.order - y.order);
+
+    const max = Math.max.apply(null, data.map(d => Math.abs(d.after-d.before)).concat([1]));
+    const list = $('list');
+    list.innerHTML = '';
+
+    data.forEach(d => {
+      const diff = d.after - d.before;
+      const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : 'zero';
+      const w = Math.abs(diff) / max * 50;
+      const sub = '月 ' + fmt(d.before) + 'h → ' + fmt(d.after) + 'h　／　週 ' +
+                  fmt(d.b.weekTotal) + 'h → ' + fmt(d.a.weekTotal) + 'h';
+      const item = document.createElement('div');
+      item.className = 'item';
+      item.innerHTML =
+        '<div><div class="item-name"></div><div class="item-flow">' + sub + '</div></div>' +
+        '<div class="item-right"><div class="item-diff ' + cls + '">' + signed(diff) + '</div></div>' +
+        '<div class="axis"><i class="' + cls + '" style="width:0"></i></div>';
+      item.querySelector('.item-name').textContent = d.name;
+      list.appendChild(item);
+      const bar = item.querySelector('.axis i');
+      requestAnimationFrame(() => { bar.style.width = w + '%'; });
+    });
+  }
+
+  /* ========== コピー ========== */
+  function copyText(){
+    if (!lastResult) return;
+    const d = lastResult.data.slice();
+    if (sortMode === 'diff') d.sort((x,y) => (x.after-x.before) - (y.after-y.before));
+    const side = r => '月日数' + (r.dmonth != null ? fmt(r.dmonth,0) : '–') + '日／1日' +
+                      fmt(r.hday,2) + 'h／週' + fmt(r.weekTotal) + 'h／月' +
+                      (r.month != null ? fmt(r.month) : '–') + 'h';
+    const lines = [];
+    d.forEach(r => {
+      lines.push('■' + r.name + '　' + signed(r.after - r.before) + 'h');
+      lines.push('　前：' + side(r.b));
+      lines.push('　後：' + side(r.a));
+    });
+    lines.push('―――――');
+    lines.push('合計（月時間）　' + fmt(lastResult.tb) + 'h → ' + fmt(lastResult.ta) + 'h　' +
+               signed(lastResult.td) + 'h（' + signed(lastResult.rate) + '%）');
+    const txt = lines.join('\n');
+    const done = () => { $('status').textContent = '結果をコピーしました'; setTimeout(() => $('status').textContent = '', 2200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done, fallback);
+    } else fallback();
+    function fallback(){
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch(e){ $('status').textContent = 'コピーできませんでした'; }
+      document.body.removeChild(ta);
+    }
+  }
+
+  /* ========== イベント ========== */
+  $('addStaff').addEventListener('click', () => {
+    const s = blankStaff();
+    rows.push(s);
+    const card = renderStaff(s);
+    listEl.appendChild(card);
+    card.querySelector('input[type=text]').focus();
+    count(); save();
+  });
+  $('calc').addEventListener('click', aggregate);
+  $('copy').addEventListener('click', copyText);
+  $('clearAll').addEventListener('click', () => {
+    rows = [blankStaff()];
+    renderAll(); save();
+    $('result').classList.remove('show');
+    lastResult = null;
+  });
+  $('sortInput').addEventListener('click', () => { sortMode = 'input'; drawList(); });
+  $('sortDiff').addEventListener('click', () => { sortMode = 'diff'; drawList(); });
+
+  /* ========== 起動 ========== */
+  rows = load() || [blankStaff(), blankStaff()];
+  renderAll();
+})();
+</script>
+</body>
+</html>
